@@ -18,3 +18,7 @@ cc = "1"
 name = "framebuffer"
 test = true
 required-features = ["rust-driver"]
+
+[[example]]
+name = "widgets"
+required-features = ["rust-driver"]

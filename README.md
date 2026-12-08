@@ -61,6 +61,88 @@ fn draw_label(display: &mut Display) -> Result<(), Error> {
 
 Если модуль текста или изображений отключён в `gfxconf.h`, соответствующий метод вернёт `Error::Disabled`. Ошибки декодера доступны в `Error::Image(code)`.
 
+### Графические элементы и события GWIN
+
+Включите в `gfxconf.h` параметры `GFX_USE_GWIN`, `GWIN_NEED_BUTTON`, `GWIN_WIDGET_TAGS`, `GFX_USE_GINPUT`, `GDISP_NEED_TEXT` и хотя бы один шрифт. Плата поставляет источник ввода, например драйвер мыши при `GINPUT_NEED_MOUSE`. Rust API работает в `no_std` с обоими вариантами драйвера дисплея.
+
+```rust
+use ugfx::{Display, widgets::{Button, Rect, Widget, WidgetError, WidgetEvent, WidgetId}};
+
+const NEXT: WidgetId = WidgetId(1);
+
+fn create_next(display: &mut Display) -> Result<Widget<'static, Button>, WidgetError> {
+    let bounds = Rect { x: 10, y: 10, width: 100, height: 30 };
+    let mut button = display.button(NEXT, bounds, c"Next")?;
+    button.set_visible(true);
+    button.focus();
+    display.flush();
+    Ok(button)
+}
+
+enum Msg { NextPage }
+
+fn next_message(display: &mut Display) -> Option<Msg> {
+    match display.poll_widget_event() {
+        Some(WidgetEvent::ButtonClicked(NEXT)) => Some(Msg::NextPage),
+        _ => None,
+    }
+}
+```
+
+Храните возвращённый `Button` в представлении экрана. При его освобождении Rust вызовет `gwinDestroy`. Подпись кнопки должна жить всё время работы программы. Назначайте элементам идентификаторы по смыслу действия. Метод `poll_widget_event` возвращает идентификатор из события `GEVENT_GWIN_BUTTON`. У слушателя GEVENT одно место для ожидающего события, поэтому обрабатывайте его после каждого ввода или регулярно в основном цикле. Если поддержка кнопок или их тегов отключена в профиле платы, `button` вернёт `WidgetError::Disabled`.
+
+Для других элементов используйте общий конструктор `display.widget(id, rect)`. Метод `.text(c"...")` задаёт начальную подпись. Завершающий вызов выбирает тип элемента. Включайте соответствующий `GWIN_NEED_*` в профиле платы. Создание выключенного элемента возвращает `WidgetError::Disabled`. У каждого элемента есть методы `set_visible` и `set_enabled`. Меняющуюся подпись можно передать через `set_text_copy(&CStr)`, который копирует строку в память uGFX.
+
+| Конструктор | Работа с элементом |
+| --- | --- |
+| `button()`, `label()` | Нажатие кнопки, изменение подписи и рамки метки |
+| `checkbox()`, `radio(group)` | Чтение и изменение состояния, событие выбора |
+| `slider()`, `progress_bar()` | Диапазон, установка и чтение значения |
+| `list(multiple)` | Добавление строк, выбор по индексу, проверка состояния и очистка |
+| `text_edit(max_bytes)`, `keyboard()` | Поле принимает ввод, `text_into` копирует текст в буфер вызывающего кода. Экранная клавиатура передаёт байты нажатой клавиши |
+| `container(border)`, `frame()` | `child(id, rect)` создаёт дочерний элемент. Координаты заданы относительно родителя |
+| `tab_set(border)` | `add_tab` создаёт страницу с собственными дочерними элементами. `select` активирует страницу |
+| `image()`, `console()` | Открытие изображения по имени через GFILE и вывод строк в консоль |
+| `window()`, `graph()`, `gl3d()` | Рисование линии, осей и серий точек, вывод треугольника в TinyGL. GL3D требует RGB565 и допускает одно активное 3D-окно |
+
+Идентификатор и данные действия приходят в `WidgetEvent`. Например, `CheckboxChanged(id, checked)` содержит новое состояние, а `SliderChanged(id, value)` — позицию. Клавиатура передаёт `KeyPressed` с байтами ввода. Окно с кнопкой закрытия выдаёт `CloseRequested`, после чего приложение решает, скрыть его или освободить. Время жизни дочернего элемента ограничено временем жизни контейнера.
+
+[Пример всех элементов](examples/widgets.rs) работает с кадровым буфером в памяти. Из корня крейта в PowerShell:
+
+```powershell
+$env:UGFX_BOARD_DIR = (Resolve-Path examples/widgets-board).Path
+cargo run --locked --example widgets
+```
+
+### Анимированные переходы между страницами
+
+Метод `display.page(id)` создаёт скрытый контейнер размером с дисплей. Включите `GWIN_NEED_CONTAINER`, `GWIN_WIDGET_TAGS` и `GDISP_NEED_CLIP` в профиле GWIN. Добавляйте кнопки, изображения и другие элементы через `page.child(id, rect)` и вызывайте у них `set_visible(true)`. Тогда они появятся вместе со страницей и будут двигаться вместе с ней. Для показа начальной страницы вызовите `page.set_visible(true)?`.
+
+```rust
+use ugfx::pages::{Page, SlideDirection, SlideError, SlideTransition};
+
+fn open_settings<'a>(home: &'a Page, settings: &'a Page)
+    -> Result<SlideTransition<'a>, SlideError>
+{
+    // Обе страницы сдвигаются влево на 20 пикселей каждые 20 мс.
+    SlideTransition::start(home, settings, SlideDirection::Left, 20, 20)
+}
+
+// Вызывается из цикла интерфейса по событию таймера.
+fn on_timer(slide: &mut SlideTransition<'_>) -> bool {
+    slide.tick()
+}
+```
+
+Сохраните переход и запустите таймер приложения с интервалом `slide.period_ms()`. Каждый `tick()` выводит один кадр. Когда он вернёт `true`, остановите таймер. Исходная страница скрыта и готова к повторному показу, новая находится в точке `(0, 0)`. Если освободить переход раньше, крейт сразу покажет новую страницу. Для обратного движения используйте `Right`, для вертикального — `Up` или `Down`. Во время перехода приложение само решает, обрабатывать ли ввод.
+
+Проверка промежуточных кадров на профиле с виджетами:
+
+```powershell
+$env:UGFX_BOARD_DIR = (Resolve-Path examples/widgets-board).Path
+cargo test --locked --test page_transition -- --ignored
+```
+
 ### Существующий драйвер на C
 
 В зависимости укажите `default-features = false`. Добавьте в каталог платы `gfxconf.h`, заголовок возможностей драйвера `gdisp_lld_config.h` и файл `sources.txt` с путями к исходникам LLD и порта. Вызовите `unsafe { Display::init_native() }`. В [примере платы](examples/native-board) приведена полная конфигурация с внешним драйвером RGB565.
@@ -80,4 +162,4 @@ cargo build --release --lib --target thumbv7m-none-eabi
 
 ## Состав и лицензия
 
-Rust API охватывает GDISP, шрифты и изображения. В `vendor/UGFX` находятся исходники ядра и `Extended` из зафиксированной ревизии. C++-классы `UGFX_GuiApp` в Rust API не перенесены. Для исходников uGFX действуют условия [GFX License](vendor/UGFX/ugfx_2.9/license.html).
+Rust API охватывает GDISP, шрифты, изображения, графические элементы и события GWIN. В `vendor/UGFX` находятся исходники ядра и `Extended` из зафиксированной ревизии. Для исходников uGFX действуют условия [GFX License](vendor/UGFX/ugfx_2.9/license.html).

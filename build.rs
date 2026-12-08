@@ -49,7 +49,8 @@ fn main() {
     build
         .warnings(false)
         .define("UGFX_GUI_CONFIG_HEADER", header.as_str())
-        .file("native/core.c");
+        .file("native/core.c")
+        .file("native/widgets.c");
     if rust_driver {
         build
             .include("native/rust-driver")
@@ -68,6 +69,7 @@ fn main() {
     }
     build
         .include(ugfx.join("ugfx_2.9"))
+        .include(ugfx.join("ugfx_2.9/3rdparty/tinygl-0.4-ugfx/include"))
         .include(ugfx.join("Extended"))
         .compile("ugfx");
     for dir in [&board, &ugfx, &root.join("native")] {

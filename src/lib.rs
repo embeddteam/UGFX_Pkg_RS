@@ -1,6 +1,9 @@
 //! Rust display access to uGFX 2.9. Select the board with `UGFX_BOARD_DIR`.
 #![no_std]
 
+pub mod pages;
+pub mod widgets;
+
 use core::{
     ffi::{c_char, c_int, CStr},
     marker::PhantomData,
