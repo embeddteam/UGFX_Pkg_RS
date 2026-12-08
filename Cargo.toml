@@ -1,0 +1,20 @@
+[package]
+name = "ugfx"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+description = "Configurable no_std display, font and image bindings for the embeddteam uGFX package"
+links = "ugfx"
+exclude = ["/target"]
+
+[features]
+default = ["rust-driver"]
+rust-driver = []
+
+[build-dependencies]
+cc = "1"
+
+[[example]]
+name = "framebuffer"
+test = true
+required-features = ["rust-driver"]

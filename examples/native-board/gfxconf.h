@@ -1,0 +1,8 @@
+#pragma once
+#ifdef _WIN32
+#define GFX_USE_OS_WIN32 GFXON
+#else
+#define GFX_USE_OS_LINUX GFXON
+#endif
+#define GFX_USE_GDISP GFXON
+#define GDISP_PIXELFORMAT GDISP_PIXELFORMAT_RGB565

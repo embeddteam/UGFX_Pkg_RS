@@ -1,0 +1,2 @@
+[env]
+UGFX_BOARD_DIR = { value = "../../examples/native-board", relative = true }
