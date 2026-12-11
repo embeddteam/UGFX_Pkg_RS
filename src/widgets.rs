@@ -137,6 +137,12 @@ impl<K> Drop for Widget<'_, K> {
 }
 
 impl<K> Widget<'_, K> {
+    /// Borrow the native GHandle for uGFX extensions. The widget retains ownership.
+    /// Native callers must not destroy the handle or use it after the widget is dropped.
+    pub fn as_raw(&self) -> *mut c_void {
+        self.handle.as_ptr()
+    }
+
     /// Move relative to the parent's client area, or to the display for a root widget.
     pub fn move_to(&self, x: i16, y: i16) {
         unsafe { ugfx_rs_widget_move(self.handle.as_ptr(), x, y) }
