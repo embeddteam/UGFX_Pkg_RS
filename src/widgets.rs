@@ -163,8 +163,9 @@ pub struct WidgetBuilder<'parent> {
 }
 
 impl Display {
-    pub fn widget(&mut self, id: WidgetId, rect: Rect) -> WidgetBuilder<'static> {
-        WidgetBuilder::new(id, rect, ptr::null_mut())
+    /// Start a root widget with event tag zero. Use `.id(...)` to set a different tag.
+    pub fn widget(&mut self, rect: Rect) -> WidgetBuilder<'static> {
+        WidgetBuilder::new(rect, ptr::null_mut())
     }
 
     pub fn button(
@@ -173,7 +174,7 @@ impl Display {
         rect: Rect,
         label: &'static CStr,
     ) -> Result<Widget<'static, Button>, WidgetError> {
-        self.widget(id, rect).text(label).button()
+        self.widget(rect).id(id).text(label).button()
     }
 
     /// Copies a GEVENT payload without blocking. Poll promptly after input dispatch.
@@ -200,14 +201,20 @@ impl Display {
 }
 
 impl<'p> WidgetBuilder<'p> {
-    fn new(id: WidgetId, rect: Rect, parent: *mut c_void) -> Self {
+    fn new(rect: Rect, parent: *mut c_void) -> Self {
         Self {
-            id,
+            id: WidgetId(0),
             rect,
             parent,
             label: c"",
             _parent: PhantomData,
         }
+    }
+
+    /// Set the tag returned in events from this widget.
+    pub fn id(mut self, id: WidgetId) -> Self {
+        self.id = id;
+        self
     }
 
     /// The native widget retains this label for its lifetime.
@@ -305,8 +312,8 @@ impl Parent for Frame {}
 impl Parent for Tab {}
 impl<K: Parent> Widget<'_, K> {
     /// Bounds are relative to this container's client area.
-    pub fn child(&self, id: WidgetId, rect: Rect) -> WidgetBuilder<'_> {
-        WidgetBuilder::new(id, rect, self.handle.as_ptr())
+    pub fn child(&self, rect: Rect) -> WidgetBuilder<'_> {
+        WidgetBuilder::new(rect, self.handle.as_ptr())
     }
 }
 
@@ -490,5 +497,23 @@ impl Widget<'_, Gl3d> {
                 color.2,
             )
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn widget_id_defaults_to_zero_and_can_be_overridden() {
+        let rect = Rect {
+            x: 0,
+            y: 0,
+            width: 20,
+            height: 10,
+        };
+        let builder = WidgetBuilder::new(rect, ptr::null_mut()).text(c"Status");
+        assert_eq!(builder.id, WidgetId(0));
+        assert_eq!(builder.id(WidgetId(42)).id, WidgetId(42));
     }
 }
