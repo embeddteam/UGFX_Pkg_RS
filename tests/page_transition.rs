@@ -42,16 +42,14 @@ fn slides_gwin_pages_and_their_children() {
         width: 16,
         height: 14,
     };
-    let a = first.child(WidgetId(3), marker).container(true).unwrap();
+    let a = first.child(marker).container(true).unwrap();
     let b = second
-        .child(
-            WidgetId(4),
-            Rect {
-                x: 27,
-                y: 18,
-                ..marker
-            },
-        )
+        .child(Rect {
+            x: 27,
+            y: 18,
+            ..marker
+        })
+        .id(WidgetId(4))
         .container(true)
         .unwrap();
     a.set_visible(true);

@@ -25,7 +25,7 @@ impl Display {
             height,
         };
         Ok(Page {
-            container: self.widget(id, bounds).container(false)?,
+            container: self.widget(bounds).id(id).container(false)?,
             size: (width, height),
             sliding: Cell::new(false),
         })
@@ -33,8 +33,8 @@ impl Display {
 }
 
 impl Page {
-    pub fn child(&self, id: WidgetId, bounds: Rect) -> WidgetBuilder<'_> {
-        self.container.child(id, bounds)
+    pub fn child(&self, bounds: Rect) -> WidgetBuilder<'_> {
+        self.container.child(bounds)
     }
 
     /// Show or hide an idle page. A running transition controls its pages' visibility.

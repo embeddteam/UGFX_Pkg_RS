@@ -33,13 +33,18 @@ fn main() -> Result<(), WidgetError> {
         height: 24,
     };
     let frame = display
-        .widget(WidgetId(1), area)
+        .widget(area)
+        .id(WidgetId(1))
         .text(c"Settings")
         .frame()?;
-    let pages = frame.child(WidgetId(2), area).tab_set(true)?;
+    let pages = frame.child(area).id(WidgetId(2)).tab_set(true)?;
     let tab = pages.add_tab(c"Display")?;
-    let group = tab.child(WidgetId(3), row).container(false)?;
-    let enabled = group.child(WidgetId(4), row).text(c"Enabled").checkbox()?;
+    let group = tab.child(row).container(false)?;
+    let enabled = group
+        .child(row)
+        .id(WidgetId(4))
+        .text(c"Enabled")
+        .checkbox()?;
     frame.set_visible(true);
     pages.set_visible(true);
     tab.select();
@@ -48,49 +53,46 @@ fn main() -> Result<(), WidgetError> {
     enabled.set_checked(true);
     assert!(enabled.is_checked());
 
-    let radio = display.widget(WidgetId(5), row).text(c"Auto").radio(1)?;
+    let radio = display.widget(row).id(WidgetId(5)).text(c"Auto").radio(1)?;
     radio.select();
     assert!(radio.is_selected());
-    let label = display.widget(WidgetId(6), row).text(c"Level").label()?;
+    let label = display.widget(row).text(c"Level").label()?;
     label.set_border(true);
     label.set_text(c"Volume");
     let caption = std::ffi::CString::new(format!("Volume {}", 7)).unwrap();
     label.set_text_copy(&caption)?;
-    let slider = display.widget(WidgetId(7), row).slider()?;
+    let slider = display.widget(row).id(WidgetId(7)).slider()?;
     slider.set_range(0, 10);
     slider.set_value(7);
     assert_eq!(slider.value(), 7);
-    let progress = display.widget(WidgetId(8), row).progress_bar()?;
+    let progress = display.widget(row).progress_bar()?;
     progress.set_range(0, 100);
     progress.set_value(70);
     assert_eq!(progress.value(), 70);
 
-    let list = display.widget(WidgetId(9), area).list(false)?;
+    let list = display.widget(area).id(WidgetId(9)).list(false)?;
     list.add_item(c"First")?;
     list.add_item(c"Second")?;
     list.set_selected(1, true);
     assert_eq!(list.selected(), Some(1));
-    let field = display
-        .widget(WidgetId(10), row)
-        .text(c"Ada")
-        .text_edit(32)?;
+    let field = display.widget(row).text(c"Ada").text_edit(32)?;
     assert_eq!(field.text_into(&mut [0; 32])?, c"Ada");
-    let keyboard = display.widget(WidgetId(11), area).keyboard()?;
+    let keyboard = display.widget(area).keyboard()?;
     keyboard.set_visible(true);
     let apply = display.button(WidgetId(12), row, c"Apply")?;
     apply.set_visible(true);
     assert!(!apply.is_pressed());
 
-    let console = display.widget(WidgetId(13), area).console()?;
+    let console = display.widget(area).console()?;
     console.set_visible(true);
     console.write(c"Ready\n");
-    let graph = display.widget(WidgetId(14), area).graph()?;
+    let graph = display.widget(area).graph()?;
     graph.set_visible(true);
     graph.set_origin(10, 10);
     graph.draw_axes();
     graph.start_series();
     graph.plot(1, 2);
-    let image = display.widget(WidgetId(15), area).image()?;
+    let image = display.widget(area).image()?;
     let name = std::ffi::CString::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/examples/host-board/assets/pixel.bmp"
@@ -98,10 +100,10 @@ fn main() -> Result<(), WidgetError> {
     .unwrap();
     assert!(image.open_file(&name));
     image.set_visible(true);
-    let window = display.widget(WidgetId(16), area).window()?;
+    let window = display.widget(area).window()?;
     window.set_visible(true);
     window.draw_line(0, 0, 10, 10);
-    let scene = display.widget(WidgetId(17), area).gl3d()?;
+    let scene = display.widget(area).gl3d()?;
     scene.set_visible(true);
     scene.clear(255, 0, 0);
     scene.triangle(
